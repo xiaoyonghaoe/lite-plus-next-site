@@ -1,0 +1,57 @@
+name: Sync Upstream Web & Build Official Site
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: 'Upstream lite-plus-next branch or tag to sync'
+        required: false
+        default: 'main'
+  repository_dispatch:
+    types:
+      - upstream-web-updated
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site-deploy
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install site dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Sync latest upstream lite-plus-next/web
+        env:
+          UPSTREAM_REPO: ${{ vars.UPSTREAM_REPO || 'xiaoyonghaoe/lite-plus-next' }}
+          UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || github.event.client_payload.ref || vars.UPSTREAM_REF || 'main' }}
+        run: node scripts/sync-upstream.mjs --remote
+
+      - name: Typecheck & run demo mock tests
+        run: |
+          npm run typecheck
+          npm run test
+
+      - name: Build unified portal (site + /demo/)
+        run: npm run build
+
+      - name: Upload static portal artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lite-plus-next-portal-dist
+          path: dist/

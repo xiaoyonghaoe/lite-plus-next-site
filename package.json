@@ -1,0 +1,41 @@
+{
+  "name": "lite-plus-next-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync-upstream.mjs",
+    "sync:remote": "node scripts/sync-upstream.mjs --remote",
+    "dev:site": "vite --config site/vite.site.config.ts",
+    "dev:demo": "vite --config demo-shell/vite.demo.config.ts",
+    "dev": "node scripts/dev-portal.mjs",
+    "typecheck:site": "tsc --noEmit -p site/tsconfig.json",
+    "typecheck:demo": "tsc --noEmit -p demo-runtime/tsconfig.json",
+    "typecheck": "npm run typecheck:site && npm run typecheck:demo",
+    "test": "vitest run --config demo-shell/vitest.config.ts",
+    "build:site": "vite build --config site/vite.site.config.ts",
+    "build:demo": "vite build --config demo-shell/vite.demo.config.ts",
+    "build": "node scripts/build-portal.mjs",
+    "preview": "node scripts/preview-portal.mjs"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.95.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss-animate": "^1.0.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
+  }
+}
