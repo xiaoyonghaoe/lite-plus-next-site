@@ -5,7 +5,7 @@
  *
  * Usage:
  *   node scripts/sync-upstream.mjs               # Prefer sibling ../lite-plus-next/web, else remote
- *   node scripts/sync-upstream.mjs --remote      # Always fetch from GitHub via sparse-checkout
+ *   node scripts/sync-upstream.mjs --remote      # Always fetch from GitHub
  *   UPSTREAM_REPO=owner/repo UPSTREAM_REF=main node scripts/sync-upstream.mjs --remote
  */
 import { execFileSync } from 'node:child_process';
@@ -36,7 +36,11 @@ function run(cmd, cmdArgs, options = {}) {
 
 function tryCapture(cmd, cmdArgs, cwd) {
   try {
-    return execFileSync(cmd, cmdArgs, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return execFileSync(cmd, cmdArgs, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
   } catch {
     return '';
   }
@@ -79,13 +83,21 @@ function ensureUpstreamNodeModules(localWebDir) {
   }
 
   if (skipInstall) {
-    console.log('[sync-upstream] Skipping npm ci (--no-install)');
+    console.log('[sync-upstream] Skipping npm install (--no-install)');
     return;
   }
 
   console.log('[sync-upstream] Installing upstream-web dependencies...');
   const hasLock = fs.existsSync(path.join(targetDir, 'package-lock.json'));
-  run('npm', [hasLock ? 'ci' : 'install', '--no-audit', '--no-fund'], { cwd: targetDir });
+  if (hasLock) {
+    try {
+      run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: targetDir });
+      return;
+    } catch {
+      console.warn('[sync-upstream] npm ci failed; falling back to npm install...');
+    }
+  }
+  run('npm', ['install', '--no-audit', '--no-fund'], { cwd: targetDir });
 }
 
 function syncFromLocal() {
@@ -115,8 +127,36 @@ function syncFromLocal() {
   console.log(`[sync-upstream] Local sync complete (branch=${branch}, commit=${commit}).`);
 }
 
-function syncFromRemote() {
-  const token = process.env.UPSTREAM_TOKEN || process.env.GITHUB_TOKEN || '';
+async function fetchViaTarball(tmpDir, token) {
+  const archiveUrl = `https://api.github.com/repos/${upstreamRepo}/tarball/${encodeURIComponent(upstreamRef)}`;
+  const fallbackUrl = `https://codeload.github.com/${upstreamRepo}/tar.gz/${encodeURIComponent(upstreamRef)}`;
+  const headers = { 'User-Agent': 'lite-plus-next-site-sync' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res = await fetch(token ? archiveUrl : fallbackUrl, { headers, redirect: 'follow' });
+  if (!res.ok && !token) {
+    res = await fetch(archiveUrl, { headers, redirect: 'follow' });
+  }
+  if (!res.ok) {
+    throw new Error(`Tarball download failed: HTTP ${res.status} ${res.statusText}`);
+  }
+
+  const tgzPath = path.join(tmpDir, 'upstream.tar.gz');
+  const buf = Buffer.from(await res.arrayBuffer());
+  fs.writeFileSync(tgzPath, buf);
+
+  const extractDir = path.join(tmpDir, 'extracted');
+  fs.mkdirSync(extractDir, { recursive: true });
+  run('tar', ['-xzf', tgzPath, '-C', extractDir]);
+
+  const topEntries = fs.readdirSync(extractDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+  const topDir = topEntries[0] ? path.join(extractDir, topEntries[0].name) : extractDir;
+  return { repoRoot: topDir, commit: upstreamRef };
+}
+
+async function syncFromRemote() {
+  // Never reuse repo-scoped GITHUB_TOKEN for cloning a different public repo; only honor explicit UPSTREAM_TOKEN.
+  const token = (process.env.UPSTREAM_TOKEN || '').trim();
   const repoUrl = upstreamRepo.startsWith('http')
     ? upstreamRepo
     : token
@@ -126,27 +166,38 @@ function syncFromRemote() {
     ? upstreamRepo
     : `https://github.com/${upstreamRepo}.git`;
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lite-plus-next-sync-'));
-  console.log(`[sync-upstream] Fetching ${safeDisplayUrl} (ref=${upstreamRef}) via sparse-checkout...`);
-  try {
-    run('git', [
-      'clone',
-      '--depth',
-      '1',
-      '--filter=blob:none',
-      '--sparse',
-      '--branch',
-      upstreamRef,
-      repoUrl,
-      tmpDir,
-    ]);
-    run('git', ['sparse-checkout', 'set', 'web', 'docs/openapi.yaml'], { cwd: tmpDir });
+  console.log(`[sync-upstream] Fetching ${safeDisplayUrl} (ref=${upstreamRef})...`);
 
-    const remoteWeb = path.join(tmpDir, 'web');
-    if (!fs.existsSync(remoteWeb)) {
-      throw new Error(`web/ directory not found in ${repoUrl}@${upstreamRef}`);
+  try {
+    let repoRoot = path.join(tmpDir, 'repo');
+    let commit = upstreamRef;
+
+    try {
+      run('git', [
+        'clone',
+        '--depth',
+        '1',
+        '--single-branch',
+        '--branch',
+        upstreamRef,
+        repoUrl,
+        repoRoot,
+      ]);
+      commit = tryCapture('git', ['rev-parse', '--short', 'HEAD'], repoRoot) || upstreamRef;
+    } catch (gitErr) {
+      console.warn(
+        `[sync-upstream] git clone failed (${gitErr instanceof Error ? gitErr.message : String(gitErr)}), falling back to GitHub tarball download...`,
+      );
+      const fetched = await fetchViaTarball(tmpDir, token);
+      repoRoot = fetched.repoRoot;
+      commit = fetched.commit;
     }
 
-    const commit = tryCapture('git', ['rev-parse', '--short', 'HEAD'], tmpDir) || upstreamRef;
+    const remoteWeb = path.join(repoRoot, 'web');
+    if (!fs.existsSync(remoteWeb)) {
+      throw new Error(`web/ directory not found in ${safeDisplayUrl}@${upstreamRef}`);
+    }
+
     cleanTargetPreservingNodeModules();
     copyFiltered(remoteWeb, targetDir);
     ensureUpstreamNodeModules(null);
@@ -174,5 +225,5 @@ function syncFromRemote() {
 if (!forceRemote && fs.existsSync(localSiblingWeb)) {
   syncFromLocal();
 } else {
-  syncFromRemote();
+  await syncFromRemote();
 }
