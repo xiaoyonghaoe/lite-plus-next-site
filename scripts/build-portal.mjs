@@ -41,22 +41,13 @@ run('npx', ['vite', 'build', '--config', 'demo-shell/vite.demo.config.ts'], {
   VITE_DEMO_MODE: 'true',
 });
 
-console.log('[build-portal] Step 3/3: Writing SPA fallback routing rules...');
-const redirects = [
-  '# Demo SPA client-side routes',
-  '/demo /demo/ 301',
-  '/demo/* /demo/index.html 200',
-  '# Official landing site fallback',
-  '/* /index.html 200',
-  '',
-].join('\n');
-fs.writeFileSync(path.join(distDir, '_redirects'), redirects);
-
+console.log('[build-portal] Step 3/3: Verifying outputs and GitHub Pages fallback...');
 if (!fs.existsSync(path.join(demoDistDir, 'index.html'))) {
   throw new Error('Demo build output missing: dist/demo/index.html');
 }
 
 // GitHub Pages fallback helper for /demo/* deep links
+// (Cloudflare Workers Static Assets SPA fallback is handled cleanly by worker.mjs)
 fs.copyFileSync(path.join(demoDistDir, 'index.html'), path.join(demoDistDir, '404.html'));
 
 console.log('[build-portal] Build completed cleanly -> dist/ (site) + dist/demo/ (panel demo)');
