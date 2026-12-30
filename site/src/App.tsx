@@ -128,6 +128,9 @@ export function App() {
             <a href="#preview" className="whitespace-nowrap hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
               在线预览
             </a>
+            <a href="/probe" className="whitespace-nowrap hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+              探针墙 Demo
+            </a>
             <a href="#features" className="whitespace-nowrap hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
               核心特性
             </a>
@@ -136,9 +139,6 @@ export function App() {
             </a>
             <a href="#install" className="whitespace-nowrap hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
               一键安装
-            </a>
-            <a href="#faq" className="whitespace-nowrap hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-              常见问题
             </a>
           </nav>
 

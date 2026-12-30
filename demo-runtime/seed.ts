@@ -1976,7 +1976,7 @@ export function createInitialDemoState(): DemoState {
       active_theme_url: 'https://github.com/volcano-1025/CFSM-Theme-LuminaPlus/tree/6c9c78e314b887a9b9a1907017594c9c1f601a2c',
       builtin_url: 'https://github.com/volcano-1025/CFSM-Theme-LuminaPlus/tree/6c9c78e314b887a9b9a1907017594c9c1f601a2c',
       is_builtin: true,
-      probe_url: 'https://status.example.com/',
+      probe_url: 'https://lite-plus-next.66660511.xyz/probe',
       market_url: 'https://raw.githubusercontent.com/xiaoyonghaoe/lite-plus-next/main/docs/cfsm-themes.json',
       theme_options: {
         siteName: 'Lite-Plus Next 边缘探针墙（演示）',

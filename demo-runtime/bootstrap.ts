@@ -131,6 +131,37 @@ export function installDemoRuntime(): void {
 
   demoStore.startTicker(3500);
 
+  // Redirect in-panel "探针页" / Logo (`a[href="/"]`) and LoginPage "返回探针" button to /probe
+  // without touching upstream-web source, while keeping DemoOverlay's "返回官网" link pointing to "/".
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('#lite-demo-overlay-root')) return;
+
+      const anchor = target.closest('a[href="/"]');
+      if (anchor instanceof HTMLAnchorElement) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (anchor.target === '_blank') {
+          window.open('/probe', '_blank', 'noopener,noreferrer');
+        } else {
+          window.location.assign('/probe');
+        }
+        return;
+      }
+
+      const btn = target.closest('button');
+      if (btn && btn.textContent?.includes('返回探针')) {
+        event.preventDefault();
+        event.stopPropagation();
+        window.location.assign('/probe');
+      }
+    },
+    true,
+  );
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', mountDemoChrome, { once: true });
   } else {
